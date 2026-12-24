@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ロジカル・ラビットパズル 8x8</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+            background-color: #f4f7f6;
+            color: #2c3e50;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 20px 12px 40px;
+            min-height: 100vh;
+        }
+
+        h1 {
+            margin: 0 0 12px;
+            font-size: 26px;
+            text-align: center;
+            color: #2c3e50;
+        }
+
+        /* ルールカード */
+        .rules-card {
+            background: #ffffff;
+            border-radius: 14px;
+            padding: 12px 18px;
+            margin-bottom: 12px;
+            max-width: 460px;
+            width: 100%;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .rules-card ul {
+            margin: 4px 0 0;
+            padding-left: 20px;
+        }
+
+        /* 操作ガイド */
+        .controls-guide {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            flex-wrap: wrap;
+            background: #eef3f7;
+            padding: 8px 16px;
+            border-radius: 10px;
+            margin-bottom: 12px;
+            font-size: 14px;
+            max-width: 460px;
+            width: 100%;
+        }
+
+        /* ステータスバー（ライフ・ボタン） */
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            max-width: 460px;
+            margin-bottom: 10px;
+            gap: 8px;
+        }
+
+        .lives {
+            font-size: 22px;
+            letter-spacing: 3px;
+            display: flex;
+            align-items: center;
+            min-height: 32px;
+        }
+
+        .heart-icon {
+            display: inline-block;
+            position: relative;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .btn-new {
+            background-color: #27ae60;
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            padding: 10px 16px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 3px 8px rgba(39, 174, 96, 0.3);
+            transition: transform 0.1s ease, background-color 0.2s ease;
+        }
+
+        .btn-new:active {
+            transform: scale(0.96);
+        }
+
+        /* クリア・ゲームオーバー時のボタン強調 */
+        @keyframes buttonPulse {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(231, 76, 60, 0.7);
+            }
+            50% {
+                transform: scale(1.07);
+                box-shadow: 0 0 18px 5px rgba(231, 76, 60, 0.5);
+            }
+        }
+
+        .btn-new.highlight-retry {
+            background: linear-gradient(135deg, #ff7e5f, #e74c3c) !important;
+            animation: buttonPulse 1.4s infinite ease-in-out;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* ミュートボタン */
+        .btn-mute {
+            background-color: #34495e;
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+
+        .btn-mute.is-muted {
+            background-color: #95a5a6;
+        }
+
+        /* メッセージエリア */
+        .message-area {
+            min-height: 28px;
+            font-size: 15px;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 10px;
+            color: #2c3e50;
+            max-width: 460px;
+            width: 100%;
+        }
+
+        /* 盤面ラッパー */
+        .board-wrapper {
+            background: #2c3e50;
+            padding: 8px;
+            border-radius: 14px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+            transition: box-shadow 0.4s ease, filter 0.6s ease;
+            position: relative;
+        }
+
+        .board-wrapper.clear-glow {
+            box-shadow: 0 0 30px 10px rgba(255, 215, 0, 0.85), 0 0 60px 20px rgba(255, 165, 0, 0.45);
+        }
+
+        .board-wrapper.gameover-gray {
+            filter: grayscale(85%) brightness(0.92);
+        }
+
+        /* 盤面の揺れ（ミス時） */
+        @keyframes boardShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px); }
+            40% { transform: translateX(8px); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+
+        .board-wrapper.shake {
+            animation: boardShake 0.4s ease;
+        }
+
+        /* 8x8グリッド */
+        .board {
+            display: grid;
+            grid-template-columns: repeat(8, 52px);
+            gap: 3px;
+        }
+
+        /* マス目 */
+        .cell {
+            width: 52px;
+            height: 52px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 26px;
+            font-weight: bold;
+            cursor: pointer;
+            position: relative;
+            transition: transform 0.12s ease, filter 0.15s ease;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none; /* iPhone長押し時のメニュー表示を防止 */
+        }
+
+        .cell:hover {
+            filter: brightness(0.95);
+        }
+
+        .cell.miss {
+            color: #555;
+            font-size: 28px;
+        }
+
+        .cell.gameover-rabbit {
+            opacity: 0.75;
+        }
+
+        /* 8色のカラー定義（確定版） */
+        .c-pink   { background-color: #ffb3ba; }
+        .c-blue   { background-color: #d4a373; }
+        .c-yellow { background-color: #ffffba; }
+        .c-green  { background-color: #baffc9; }
+        .c-purple { background-color: #e8c4ff; }
+        .c-cyan   { background-color: #9bf6ff; }
+        .c-white  { background-color: #ffffff; }
+        .c-orange { background-color: #ffdfba; }
+
+        /* 開始時の波状出現アニメーション */
+        @keyframes cellAppear {
+            0% {
+                opacity: 0;
+                transform: scale(0.6);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .cell.appear {
+            animation: cellAppear 0.35s ease forwards;
+        }
+
+        /* うさぎ発見時の弾むアニメーション */
+        @keyframes rabbitBounce {
+            0% { transform: scale(0.3); }
+            50% { transform: scale(1.25); }
+            75% { transform: scale(0.92); }
+            100% { transform: scale(1); }
+        }
+
+        .cell.found {
+            animation: rabbitBounce 0.4s ease;
+        }
+
+        /* ミス時の赤フラッシュ＆シェイク */
+        @keyframes cellMissFlash {
+            0%, 100% { background-color: #e74c3c; transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-3px); }
+        }
+
+        .cell.miss-flash {
+            animation: cellMissFlash 0.4s ease;
+        }
+
+        /* ミス時に見つけたウサギがビクッと揺れる */
+        @keyframes rabbitStartled {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(-12deg) scale(0.92); }
+            50% { transform: rotate(12deg) scale(0.92); }
+            75% { transform: rotate(-6deg) scale(0.96); }
+        }
+
+        .cell.rabbit-startled {
+            animation: rabbitStartled 0.45s ease !important;
+        }
+
+        /* クリア時のウェーブダンス */
+        @keyframes victoryDance {
+            0%, 100% { transform: translateY(0) scale(1) rotate(0deg); }
+            25% { transform: translateY(-10px) scale(1.12) rotate(-8deg); }
+            50% { transform: translateY(0) scale(1.05) rotate(0deg); }
+            75% { transform: translateY(-8px) scale(1.12) rotate(8deg); }
+        }
+
+        .cell.victory-dance {
+            animation: victoryDance 0.9s infinite ease-in-out !important;
+            z-index: 5;
+        }
+
+        /* キラキラパーティクル */
+        .sparkle {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ffd700;
+            pointer-events: none;
+            z-index: 20;
+            animation: sparkleFly 0.6s ease-out forwards;
+        }
+
+        @keyframes sparkleFly {
+            0% {
+                opacity: 1;
+                transform: translate(0, 0) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(var(--dx), var(--dy)) scale(0.2);
+            }
+        }
+
+        /* 失ったハートの演出 */
+        .broken-heart {
+            position: fixed;
+            font-size: 28px;
+            pointer-events: none;
+            z-index: 999;
+            animation: heartFloatUp 0.9s ease-out forwards;
+        }
+
+        @keyframes heartFloatUp {
+            0% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-60px) scale(1.5) rotate(15deg);
+            }
+        }
+
+        /* 紙吹雪 */
+        .confetti {
+            position: fixed;
+            top: -12px;
+            width: 10px;
+            height: 14px;
+            pointer-events: none;
+            z-index: 1000;
+            animation: confettiFall linear forwards;
+        }
+
+        @keyframes confettiFall {
+            0% {
+                transform: translateY(0) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(105vh) rotate(720deg);
+                opacity: 0.7;
+            }
+        }
+
+        /* スマホ画面幅（500px以下）で盤面を自動調整 */
+        @media (max-width: 500px) {
+            body {
+                padding: 12px 8px 30px;
+            }
+            h1 {
+                font-size: 22px;
+            }
+            .rules-card {
+                font-size: 13px;
+                padding: 10px 14px;
+            }
+            .controls-guide {
+                font-size: 13px;
+                flex-direction: column;
+                align-items: center;
+                gap: 4px;
+            }
+            .board-wrapper {
+                padding: 6px;
+                width: 100%;
+                max-width: 460px;
+            }
+            .board {
+                grid-template-columns: repeat(8, 1fr);
+                gap: 2px;
+                width: 100%;
+            }
+            .cell {
+                width: 100%;
+                height: auto;
+                aspect-ratio: 1 / 1;
+                font-size: 20px;
+            }
+            .cell.miss {
+                font-size: 22px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>🐰 ロジカル・ラビットパズル 8x8</h1>
+
+    <div class="rules-card">
+        <strong>【ルール】</strong> 8×8の盤面に隠れた<strong>8匹のうさぎ</strong>を特定しよう！
+        <ul>
+            <li><strong>縦・横の1列</strong>に、うさぎは<strong>1匹だけ</strong></li>
+            <li><strong>同じ色のエリア</strong>に、うさぎは<strong>1匹だけ</strong></li>
+            <li>うさぎの<strong>周囲8マス（斜め含む）</strong>には他のうさぎはいない</li>
+        </ul>
+    </div>
+
+    <div class="controls-guide">
+        <span>🖱️ <strong>左クリック:</strong> ❌マーク</span>
+        <span>🖱️ <strong>右クリック:</strong> マスを開ける</span>
+    </div>
+
+    <div class="status-bar">
+        <div id="livesDisplay" class="lives"></div>
+        <div class="action-buttons">
+            <button id="muteBtn" class="btn-mute">🔊 音あり</button>
+            <button id="newBtn" class="btn-new">新しいパズル</button>
+        </div>
+    </div>
+
+    <div id="messageArea" class="message-area">盤面を作成中...</div>
+
+    <div class="board-wrapper">
+        <div id="board" class="board"></div>
+    </div>
+
+    <script>
+        const BOARD_SIZE = 8;
+        const COLOR_CLASSES = [
+            'c-pink', 'c-blue', 'c-yellow', 'c-green',
+            'c-purple', 'c-cyan', 'c-white', 'c-orange'
+        ];
+
+        const boardEl = document.getElementById('board');
+        const livesDisplay = document.getElementById('livesDisplay');
+        const messageArea = document.getElementById('messageArea');
+        const newBtn = document.getElementById('newBtn');
+        const muteBtn = document.getElementById('muteBtn');
+
+        let lives = 3;
+        let foundRabbits = 0;
+        let comboCount = 0;
+        let isGameOver = false;
+        let currentPuzzle = null;
+        let isMuted = false;
+
+        // 右クリックメニューを無効化
+        document.addEventListener('contextmenu', e => e.preventDefault());
+
+        // タッチ端末判定
+        const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+
+        // ハイブリッド効果音システム（MP3優先 ＋ Web Audio API フォールバック）
+        let audioCtx = null;
+        const soundFiles = {
+            correct: 'sounds/correct.mp3',
+            combo: 'sounds/combo.mp3',
+            clear: 'sounds/clear.mp3',
+            miss: 'sounds/miss.mp3',
+            gameover: 'sounds/gameover.mp3',
+            click: 'sounds/click.mp3',
+            start: 'sounds/start.mp3'
+        };
+
+        function getAudioContext() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        function tone(freq, startOffset, duration, waveType = 'sine', gainValue = 0.12) {
+            const ctx = getAudioContext();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = waveType;
+            osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset);
+            gain.gain.setValueAtTime(gainValue, ctx.currentTime + startOffset);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startOffset + duration);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + startOffset);
+            osc.stop(ctx.currentTime + startOffset + duration);
+        }
+
+        function playSynthSound(type) {
+            if (type === 'correct') {
+                tone(523.25, 0, 0.12, 'sine');
+                tone(659.25, 0.08, 0.18, 'sine');
+            } else if (type === 'combo') {
+                tone(659.25, 0, 0.1, 'triangle');
+                tone(783.99, 0.07, 0.1, 'triangle');
+                tone(1046.5, 0.14, 0.22, 'triangle');
+            } else if (type === 'clear') {
+                tone(523.25, 0, 0.12, 'triangle');
+                tone(659.25, 0.1, 0.12, 'triangle');
+                tone(783.99, 0.2, 0.12, 'triangle');
+                tone(1046.5, 0.32, 0.4, 'triangle');
+            } else if (type === 'miss') {
+                tone(180, 0, 0.15, 'sawtooth');
+                tone(130, 0.14, 0.22, 'sawtooth');
+            } else if (type === 'gameover') {
+                tone(220, 0, 0.2, 'sawtooth');
+                tone(196, 0.2, 0.2, 'sawtooth');
+                tone(164.81, 0.4, 0.5, 'sawtooth');
+            } else if (type === 'click') {
+                tone(900, 0, 0.035, 'triangle');
+            } else if (type === 'start') {
+                tone(523.25, 0, 0.07, 'triangle');
+                tone(659.25, 0.06, 0.07, 'triangle');
+                tone(783.99, 0.12, 0.14, 'triangle');
+            }
+        }
+
+        function playSound(type) {
+            if (isMuted) return;
+            const path = soundFiles[type];
+            if (path) {
+                const audio = new Audio(path);
+                audio.play().catch(() => {
+                    playSynthSound(type);
+                });
+            } else {
+                playSynthSound(type);
+            }
+        }
+
+        // ミュートボタン
+        muteBtn.addEventListener('click', () => {
+            isMuted = !isMuted;
+            if (isMuted) {
+                muteBtn.innerText = '🔇 消音';
+                muteBtn.classList.add('is-muted');
+            } else {
+                muteBtn.innerText = '🔊 音あり';
+                muteBtn.classList.remove('is-muted');
+                playSound('click');
+            }
+        });
+
+        // ライフ表示の更新
+        function updateLifeDisplay() {
+            livesDisplay.innerHTML = '';
+            for (let i = 0; i < 3; i++) {
+                const span = document.createElement('span');
+                span.className = 'heart-icon';
+                span.innerText = i < lives ? '❤️' : '🤍';
+                livesDisplay.appendChild(span);
+            }
+        }
+
+        // キラキラエフェクト
+        function spawnSparkles(cell) {
+            const colors = ['#ffd700', '#ff69b4', '#00e5ff', '#ffffff', '#ff9f43'];
+            for (let i = 0; i < 6; i++) {
+                const s = document.createElement('div');
+                s.className = 'sparkle';
+                const angle = (Math.PI * 2 / 6) * i + Math.random() * 0.4;
+                const dist = 28 + Math.random() * 20;
+                s.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+                s.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
+                s.style.backgroundColor = colors[i % colors.length];
+                cell.appendChild(s);
+                setTimeout(() => s.remove(), 600);
+            }
+        }
+
+        // ミス時のエフェクト
+        function triggerMissEffect(cell) {
+            const boardWrapper = document.querySelector('.board-wrapper');
+            cell.classList.add('miss-flash');
+            boardWrapper.classList.remove('shake');
+            void boardWrapper.offsetWidth;
+            boardWrapper.classList.add('shake');
+
+            setTimeout(() => {
+                cell.classList.remove('miss-flash');
+            }, 400);
+
+            // 失ったハートの位置から💔を浮かび上がらせる
+            const hearts = livesDisplay.querySelectorAll('.heart-icon');
+            const targetHeart = hearts[lives];
+            if (targetHeart) {
+                const rect = targetHeart.getBoundingClientRect();
+                const broken = document.createElement('div');
+                broken.className = 'broken-heart';
+                broken.innerText = '💔';
+                broken.style.left = `${rect.left}px`;
+                broken.style.top = `${rect.top}px`;
+                document.body.appendChild(broken);
+                setTimeout(() => broken.remove(), 900);
+            }
+
+            // すでに見つけているウサギをビクッと揺らす
+            document.querySelectorAll('.cell.found').forEach(rabbitCell => {
+                rabbitCell.classList.remove('rabbit-startled');
+                void rabbitCell.offsetWidth;
+                rabbitCell.classList.add('rabbit-startled');
+                setTimeout(() => rabbitCell.classList.remove('rabbit-startled'), 450);
+            });
+        }
+
+        // クリア時の豪華エフェクト
+        function triggerClearCelebration() {
+            const boardWrapper = document.querySelector('.board-wrapper');
+            boardWrapper.classList.add('clear-glow');
+            newBtn.classList.add('highlight-retry');
+
+            // 8匹のウサギをウェーブダンスさせる
+            const foundCells = document.querySelectorAll('.cell.found');
+            foundCells.forEach((cell, idx) => {
+                cell.classList.remove('found', 'rabbit-startled');
+                cell.style.animationDelay = `${idx * 0.1}s`;
+                cell.classList.add('victory-dance');
+            });
+
+            // 紙吹雪
+            const colors = ['#ff6b6b', '#feca57', '#48dbfb', '#1dd1a1', '#ff9ff3', '#f368e0'];
+            for (let i = 0; i < 60; i++) {
+                const conf = document.createElement('div');
+                conf.className = 'confetti';
+                conf.style.left = `${Math.random() * 100}vw`;
+                conf.style.backgroundColor = colors[i % colors.length];
+                conf.style.animationDuration = `${2.2 + Math.random() * 2}s`;
+                conf.style.animationDelay = `${Math.random() * 0.8}s`;
+                document.body.appendChild(conf);
+                setTimeout(() => conf.remove(), 4500);
+            }
+        }
+
+        // ゲームオーバー時の演出と答え合わせ表示
+        function triggerGameOverEffect(puzzleData) {
+            const boardWrapper = document.querySelector('.board-wrapper');
+            boardWrapper.classList.add('gameover-gray');
+            newBtn.classList.add('highlight-retry');
+
+            const cells = boardEl.querySelectorAll('.cell');
+            cells.forEach((cell, idx) => {
+                const r = Math.floor(idx / BOARD_SIZE);
+                const c = idx % BOARD_SIZE;
+                if (puzzleData[r][c].hasRabbit && cell.innerText !== '🐰') {
+                    cell.innerText = '🐰';
+                    cell.classList.add('gameover-rabbit');
+                }
+            });
+        }
+
+        // 8匹のうさぎ配置を生成（縦・横・周囲8マスに被らない）
+        function generateRabbits() {
+            const cols = [];
+            function solve(r) {
+                if (r === BOARD_SIZE) return true;
+                const order = Array.from({ length: BOARD_SIZE }, (_, i) => i).sort(() => Math.random() - 0.5);
+                for (const c of order) {
+                    let ok = true;
+                    for (let pr = 0; pr < r; pr++) {
+                        const pc = cols[pr];
+                        if (pc === c || (Math.abs(pr - r) <= 1 && Math.abs(pc - c) <= 1)) {
+                            ok = false;
+                            break;
+                        }
+                    }
+                    if (ok) {
+                        cols.push(c);
+                        if (solve(r + 1)) return true;
+                        cols.pop();
+                    }
+                }
+                return false;
+            }
+            solve(0);
+            return cols;
+        }
+
+        // 8色の連続エリアを生成
+        // 8色の連続エリアを生成（指定した個数の色を「1マスだけ」に固定する）
+        function generateRegions(rabbitCols, singleCellCount = 3) {
+            const grid = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(-1));
+            const queues = [];
+
+            // 8色のうち、ランダムに singleCellCount 個（今回は3個）を「1マス固定色」に選ぶ
+            const colorIndices = Array.from({ length: BOARD_SIZE }, (_, i) => i)
+                .sort(() => Math.random() - 0.5);
+            const lockedColors = new Set(colorIndices.slice(0, singleCellCount));
+
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                const c = rabbitCols[r];
+                grid[r][c] = r;
+                // 固定色でない色（残りの5色）だけを広げる候補に入れる
+                if (!lockedColors.has(r)) {
+                    queues.push({ colorIdx: r, cells: [[r, c]] });
+                }
+            }
+
+            const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+            let remaining = BOARD_SIZE * BOARD_SIZE - BOARD_SIZE;
+
+            while (remaining > 0) {
+                const activeQueues = queues.filter(q => q.cells.length > 0);
+                if (activeQueues.length === 0) break;
+
+                const q = activeQueues[Math.floor(Math.random() * activeQueues.length)];
+                const pick = Math.floor(Math.random() * q.cells.length);
+                const [cr, cc] = q.cells[pick];
+                const neighbors = dirs
+                    .map(([dr, dc]) => [cr + dr, cc + dc])
+                    .filter(([nr, nc]) => nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && grid[nr][nc] === -1);
+
+                if (neighbors.length === 0) {
+                    q.cells.splice(pick, 1);
+                    continue;
+                }
+
+                const [nr, nc] = neighbors[Math.floor(Math.random() * neighbors.length)];
+                grid[nr][nc] = q.colorIdx;
+                q.cells.push([nr, nc]);
+                remaining--;
+            }
+
+            // もし孤立して埋まらなかったマスがあれば隣接色と同じにする（念のための安全対策）
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    if (grid[r][c] === -1) {
+                        for (const [dr, dc] of dirs) {
+                            const nr = r + dr, nc = c + dc;
+                            if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && grid[nr][nc] !== -1 && !lockedColors.has(grid[nr][nc])) {
+                                grid[r][c] = grid[nr][nc];
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            return grid;
+        }
+
+        // 盤面が「理詰めだけ（運なし）」で解けるか判定するソルバー
+        function canSolveByLogic(regions) {
+            // 0: 未定, 1: うさぎ確定, -1: バツ確定
+            const state = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(0));
+            let changed = true;
+
+            const markRabbit = (r, c) => {
+                if (state[r][c] === 1) return;
+                state[r][c] = 1;
+                changed = true;
+                const color = regions[r][c];
+                for (let i = 0; i < BOARD_SIZE; i++) {
+                    for (let j = 0; j < BOARD_SIZE; j++) {
+                        if (i === r && j === c) continue;
+                        if (i === r || j === c || regions[i][j] === color || (Math.abs(i - r) <= 1 && Math.abs(j - c) <= 1)) {
+                            if (state[i][j] === 0) {
+                                state[i][j] = -1;
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+            };
+
+            while (changed) {
+                changed = false;
+
+                // 1. 各行・各列・各色に「候補が1つだけ」ならうさぎ確定
+                for (let idx = 0; idx < BOARD_SIZE; idx++) {
+                    const rowCand = [];
+                    const colCand = [];
+                    const colorCand = [];
+                    let rowDone = false, colDone = false, colorDone = false;
+
+                    for (let i = 0; i < BOARD_SIZE; i++) {
+                        if (state[idx][i] === 1) rowDone = true;
+                        else if (state[idx][i] === 0) rowCand.push([idx, i]);
+
+                        if (state[i][idx] === 1) colDone = true;
+                        else if (state[i][idx] === 0) colCand.push([i, idx]);
+
+                        for (let j = 0; j < BOARD_SIZE; j++) {
+                            if (regions[i][j] === idx) {
+                                if (state[i][j] === 1) colorDone = true;
+                                else if (state[i][j] === 0) colorCand.push([i, j]);
+                            }
+                        }
+                    }
+                    if (!rowDone && rowCand.length === 1) markRabbit(rowCand[0][0], rowCand[0][1]);
+                    if (!colDone && colCand.length === 1) markRabbit(colCand[0][0], colCand[0][1]);
+                    if (!colorDone && colorCand.length === 1) markRabbit(colorCand[0][0], colorCand[0][1]);
+                }
+
+                // 2. ある色の候補がすべて「同じ行」または「同じ列」にあるなら、他の色のその行/列をバツにする
+                for (let cId = 0; cId < BOARD_SIZE; cId++) {
+                    const cands = [];
+                    let done = false;
+                    for (let r = 0; r < BOARD_SIZE; r++) {
+                        for (let c = 0; c < BOARD_SIZE; c++) {
+                            if (regions[r][c] === cId) {
+                                if (state[r][c] === 1) done = true;
+                                else if (state[r][c] === 0) cands.push([r, c]);
+                            }
+                        }
+                    }
+                    if (done || cands.length === 0) continue;
+
+                    const sameRow = cands.every(([r]) => r === cands[0][0]);
+                    if (sameRow) {
+                        const targetR = cands[0][0];
+                        for (let c = 0; c < BOARD_SIZE; c++) {
+                            if (regions[targetR][c] !== cId && state[targetR][c] === 0) {
+                                state[targetR][c] = -1;
+                                changed = true;
+                            }
+                        }
+                    }
+                    const sameCol = cands.every(([, c]) => c === cands[0][1]);
+                    if (sameCol) {
+                        const targetC = cands[0][1];
+                        for (let r = 0; r < BOARD_SIZE; r++) {
+                            if (regions[r][targetC] !== cId && state[r][targetC] === 0) {
+                                state[r][targetC] = -1;
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 8匹すべて確定できたかチェック
+            let found = 0;
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    if (state[r][c] === 1) found++;
+                }
+            }
+            return found === BOARD_SIZE;
+        }
+
+        // 100%理詰めで解ける盤面だけを採用して生成
+        function createPuzzleData() {
+            let rabbitCols, regions;
+            let attempts = 0;
+            do {
+                rabbitCols = generateRabbits();
+                regions = generateRegions(rabbitCols);
+                attempts++;
+            } while (!canSolveByLogic(regions) && attempts < 2000);
+
+            const data = [];
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                const row = [];
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    row.push({
+                        color: regions[r][c],
+                        hasRabbit: rabbitCols[r] === c
+                    });
+                }
+                data.push(row);
+            }
+            return data;
+        }
+
+        // 新しいゲームを開始
+        function startNewGame() {
+            lives = 3;
+            foundRabbits = 0;
+            comboCount = 0;
+            isGameOver = false;
+            updateLifeDisplay();
+
+            const boardWrapper = document.querySelector('.board-wrapper');
+            boardWrapper.classList.remove('clear-glow', 'gameover-gray', 'shake');
+            newBtn.classList.remove('highlight-retry');
+            document.querySelectorAll('.confetti').forEach(el => el.remove());
+
+            currentPuzzle = createPuzzleData();
+            boardEl.innerHTML = '';
+
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    const cellData = currentPuzzle[r][c];
+                    const cell = document.createElement('div');
+                    cell.className = `cell ${COLOR_CLASSES[cellData.color]} appear`;
+                    cell.style.animationDelay = `${(r + c) * 0.03}s`;
+
+                    // 出現アニメ終了後にappearクラスを外す
+                    cell.addEventListener('animationend', () => {
+                        cell.classList.remove('appear');
+                    }, { once: true });
+
+                    // マスに❌をつける処理
+                    const toggleMark = () => {
+                        if (isGameOver || cell.innerText === '🐰' || cell.classList.contains('miss')) return;
+                        cell.innerText = (cell.innerText === '❌') ? '' : '❌';
+                        playSound('click');
+                    };
+
+                    // マスを開ける処理
+                    const openCell = () => {
+                        if (isGameOver || cell.innerText === '❌' || cell.innerText === '🐰' || cell.classList.contains('miss')) return;
+
+                        if (cellData.hasRabbit) {
+                            cell.innerText = '🐰';
+                            cell.classList.add('found');
+                            spawnSparkles(cell);
+                            foundRabbits++;
+                            comboCount++;
+
+                            const remaining = BOARD_SIZE - foundRabbits;
+                            if (remaining === 0) {
+                                messageArea.innerText = '🎉 おめでとう！8匹すべてのうさぎを見つけました！';
+                                isGameOver = true;
+                                playSound('clear');
+                                triggerClearCelebration();
+                            } else {
+                                playSound(comboCount >= 2 ? 'combo' : 'correct');
+                                messageArea.innerText = `やったね！うさぎを見つけたよ！（あと ${remaining} 匹）`;
+                            }
+                        } else {
+                            cell.classList.add('miss');
+                            cell.innerText = '・';
+                            lives--;
+                            comboCount = 0;
+                            updateLifeDisplay();
+                            triggerMissEffect(cell);
+
+                            if (lives <= 0) {
+                                messageArea.innerText = '💥 ゲームオーバー！もう一度挑戦しよう！';
+                                isGameOver = true;
+                                playSound('gameover');
+                                triggerGameOverEffect(currentPuzzle);
+                            } else {
+                                playSound('miss');
+                                messageArea.innerText = `おしい！そこにはいなかったよ…（残りライフ: ${lives}）`;
+                            }
+                        }
+                    };
+
+                    let pressTimer = null;
+                    let isLongPress = false;
+
+                    // タッチ開始（スマホ：長押し判定スタート）
+                    cell.addEventListener('touchstart', () => {
+                        isLongPress = false;
+                        pressTimer = setTimeout(() => {
+                            isLongPress = true;
+                            openCell(); // 0.45秒押し続けたらマスを開ける
+                        }, 450);
+                    }, { passive: true });
+
+                    // 指を動かしたらキャンセル（スクロール時の誤爆防止）
+                    cell.addEventListener('touchmove', () => {
+                        clearTimeout(pressTimer);
+                    }, { passive: true });
+
+                    // 指を離したとき（短押しなら❌、長押し済みなら何もしない）
+                    cell.addEventListener('touchend', (e) => {
+                        clearTimeout(pressTimer);
+                        if (isLongPress) {
+                            e.preventDefault(); // 直後のclickイベント発火を防ぐ
+                        }
+                    });
+
+                    // 左クリック（PCの左クリック、またはスマホの短いタップ）
+                    cell.addEventListener('click', () => {
+                        if (isLongPress) {
+                            isLongPress = false;
+                            return;
+                        }
+                        toggleMark();
+                    });
+
+                    // 右クリック（PC用）
+                    cell.addEventListener('contextmenu', (e) => {
+                        e.preventDefault();
+                        openCell();
+                    });
+
+                    boardEl.appendChild(cell);
+                }
+            }
+
+            messageArea.innerText = '8匹のうさぎを見つけよう！';
+            playSound('start');
+        }
+
+        newBtn.addEventListener('click', startNewGame);
+
+        // スマホ（タッチ端末）の場合は操作ガイドの文言を変更
+        if (isTouchDevice) {
+            document.querySelector('.controls-guide').innerHTML = `
+                <span>👆 <strong>タップ:</strong> ❌マーク</span>
+                <span>👇 <strong>長押し:</strong> マスを開ける</span>
+            `;
+        }
+
+        // 初回スタート
+        startNewGame();
+    </script>
+</body>
+</html>
